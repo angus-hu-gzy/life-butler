@@ -1,0 +1,17 @@
+{
+  "name": "拾光管家",
+  "short_name": "拾光管家",
+  "description": "独立多模块个人生活管理 App + 跨模块 AI Agent 管家",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#C97A4B",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./pet-cat.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

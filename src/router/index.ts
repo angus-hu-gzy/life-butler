@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHashHistory } from 'vue-router';
 import RemindersView from '@/modules/reminders/RemindersView.vue';
 import StudyView from '@/modules/study/StudyView.vue';
 import MemosView from '@/modules/memos/MemosView.vue';
@@ -7,7 +7,7 @@ import MemoryVaultView from '@/modules/memory/MemoryVaultView.vue';
 import SettingsView from '@/modules/settings/SettingsView.vue';
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: createWebHashHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', redirect: '/reminders' },
     {

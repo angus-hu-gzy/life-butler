@@ -1,5 +1,7 @@
 # 拾光管家（Life Butler）
 
+> **在线使用链接**：https://angus-hu-gzy.github.io/life-butler/（手机浏览器打开后可「添加到主屏幕」作为 Web App 使用；Android 强提醒精确闹钟建议用 Capacitor APK）
+>
 > 功能独立的多模块个人生活管理 App + 跨模块 AI Agent 管家（纯端侧本地优先 · 零后端）
 
 ## 核心特性

@@ -23,6 +23,7 @@ const emit = defineEmits<{
 }>();
 
 // ---- 物理与动效常量（迁移自 mindmate-health FatFishPet.vue）----
+const baseUrl = import.meta.env.BASE_URL;
 const PET_W = 84;
 const PET_H = 90;
 const GRAVITY = 1400.0;
@@ -554,7 +555,7 @@ onBeforeUnmount(() => {
 
         <img
           v-if="!isWalking"
-          src="/pet-cat.png"
+          :src="`${baseUrl}pet-cat.png`"
           alt="拾光小橘猫桌宠"
           draggable="false"
           :class="actionAnimClass"
@@ -565,12 +566,12 @@ onBeforeUnmount(() => {
           :class="actionAnimClass"
           class="relative h-[82px] w-[100px] select-none pointer-events-none drop-shadow-[0_6px_14px_rgba(45,38,32,0.2)]"
         >
-          <img src="/pet-parts/tail.png" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.tail" />
-          <img src="/pet-parts/leg-rb.png" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.legRb" />
-          <img src="/pet-parts/leg-rf.png" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.legRf" />
-          <img src="/pet-parts/body.png" alt="拾光小橘猫桌宠" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.body" />
-          <img src="/pet-parts/leg-lb.png" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.legLb" />
-          <img src="/pet-parts/leg-lf.png" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.legLf" />
+          <img :src="`${baseUrl}pet-parts/tail.png`" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.tail" />
+          <img :src="`${baseUrl}pet-parts/leg-rb.png`" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.legRb" />
+          <img :src="`${baseUrl}pet-parts/leg-rf.png`" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.legRf" />
+          <img :src="`${baseUrl}pet-parts/body.png`" alt="拾光小橘猫桌宠" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.body" />
+          <img :src="`${baseUrl}pet-parts/leg-lb.png`" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.legLb" />
+          <img :src="`${baseUrl}pet-parts/leg-lf.png`" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" :style="rigStyles.legLf" />
         </div>
       </div>
 
