@@ -12,6 +12,7 @@ import {
   Sun,
   WifiOff,
 } from 'lucide-vue-next';
+import { groupActionCards } from '@/agent/cardGrouping';
 import type { ActionCard, TonePreset } from '@/domain/types';
 import { useButlerStore } from '@/modules/butler/butlerStore';
 import { useSettingsStore } from '@/modules/settings/settingsStore';
@@ -21,6 +22,7 @@ import BriefingSheet from '@/modules/butler/BriefingSheet.vue';
 import ReasoningTraceCard from '@/modules/butler/ReasoningTraceCard.vue';
 import ActionResultCard from '@/shared/components/ActionResultCard.vue';
 import ActionConfirmCard from '@/shared/components/ActionConfirmCard.vue';
+import BatchActionConfirmCard from '@/shared/components/BatchActionConfirmCard.vue';
 import VoiceRecorderSheet from '@/shared/components/VoiceRecorderSheet.vue';
 
 const route = useRoute();
@@ -220,21 +222,28 @@ function handleVoiceReady(text: string): void {
         </div>
 
         <div
-          v-for="card in msg.actionCards"
-          :key="card.cardId"
+          v-for="group in groupActionCards(msg.actionCards)"
+          :key="group.key"
           class="w-full max-w-[92%]"
         >
           <ActionResultCard
-            v-if="card.tier === 'tier1'"
-            :card="card"
+            v-if="group.kind === 'tier1'"
+            :card="group.card"
             @view="handleViewCard"
             @undo="butlerStore.handleUndo(msg.id, $event)"
           />
           <ActionConfirmCard
-            v-else
-            :card="card"
+            v-else-if="group.kind === 'tier2_single'"
+            :card="group.card"
             @confirm="butlerStore.handleConfirm(msg.id, $event)"
             @cancel="butlerStore.handleCancel(msg.id, $event)"
+          />
+          <BatchActionConfirmCard
+            v-else
+            :cards="group.cards"
+            :busy="butlerStore.batchBusyKey === group.key"
+            @confirm-batch="butlerStore.handleBatchConfirm(msg.id, $event, group.key)"
+            @cancel-batch="butlerStore.handleBatchCancel(msg.id, $event)"
           />
         </div>
 

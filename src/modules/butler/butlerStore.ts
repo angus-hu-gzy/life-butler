@@ -17,6 +17,7 @@ export const useButlerStore = defineStore('butler', () => {
   const streamingDraft = ref('');
   const errorText = ref('');
   const lastFailedPrompt = ref('');
+  const batchBusyKey = ref<string | null>(null);
   const petMood = ref<PetMood>('calm');
   const petBubble = ref('');
   const petThought = ref('');
@@ -171,6 +172,72 @@ export const useButlerStore = defineStore('butler', () => {
     await mutateMessageCard(messageId, { ...card, status: 'cancelled' });
   }
 
+  async function handleBatchConfirm(
+    messageId: string,
+    payload: { selectedIds: string[]; allPendingIds: string[] },
+    groupKey?: string,
+  ): Promise<void> {
+    if (batchBusyKey.value) return;
+    const msg = messages.value.find((m) => m.id === messageId);
+    if (!msg) return;
+
+    batchBusyKey.value = groupKey ?? messageId;
+    errorText.value = '';
+    const selectedSet = new Set(payload.selectedIds);
+    const pendingSet = new Set(payload.allPendingIds);
+    const touchedModules = new Set<'reminders' | 'study' | 'memos' | 'mood' | 'memory'>();
+    const errors: string[] = [];
+
+    try {
+      const nextCards: ActionCard[] = [];
+      for (const card of msg.actionCards) {
+        if (!pendingSet.has(card.cardId) || card.status !== 'pending_confirm') {
+          nextCards.push(card);
+          continue;
+        }
+        if (!selectedSet.has(card.cardId)) {
+          nextCards.push({ ...card, status: 'cancelled' });
+          continue;
+        }
+        const res = await confirmTier2Card(card, {
+          onDataChanged: async (mod) => {
+            touchedModules.add(mod);
+          },
+        });
+        nextCards.push(res.card);
+        if (!res.ok && res.error) {
+          errors.push(res.error);
+        }
+      }
+
+      msg.actionCards = nextCards;
+      await chatRepo.updateMessage(messageId, { actionCards: nextCards });
+      for (const mod of touchedModules) {
+        await syncModule(mod);
+      }
+      if (errors.length > 0) {
+        errorText.value = `部分操作未完成：${errors[0]}${errors.length > 1 ? `（共 ${errors.length} 项）` : ''}`;
+      }
+    } finally {
+      batchBusyKey.value = null;
+    }
+  }
+
+  async function handleBatchCancel(messageId: string, allPendingIds: string[]): Promise<void> {
+    if (batchBusyKey.value) return;
+    const msg = messages.value.find((m) => m.id === messageId);
+    if (!msg) return;
+
+    const pendingSet = new Set(allPendingIds);
+    const nextCards = msg.actionCards.map((card) =>
+      pendingSet.has(card.cardId) && card.status === 'pending_confirm'
+        ? { ...card, status: 'cancelled' as const }
+        : card,
+    );
+    msg.actionCards = nextCards;
+    await chatRepo.updateMessage(messageId, { actionCards: nextCards });
+  }
+
   return {
     sessionId,
     messages,
@@ -178,6 +245,7 @@ export const useButlerStore = defineStore('butler', () => {
     streamingDraft,
     errorText,
     lastFailedPrompt,
+    batchBusyKey,
     petMood,
     petBubble,
     petThought,
@@ -189,5 +257,7 @@ export const useButlerStore = defineStore('butler', () => {
     handleUndo,
     handleConfirm,
     handleCancel,
+    handleBatchConfirm,
+    handleBatchCancel,
   };
 });

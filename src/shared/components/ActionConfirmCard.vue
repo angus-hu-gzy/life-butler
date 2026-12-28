@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { AlertCircle, Check, X } from 'lucide-vue-next';
+import { isDestructiveCard } from '@/agent/cardGrouping';
 import type { ActionCard } from '@/domain/types';
 
-defineProps<{
+const props = defineProps<{
   card: ActionCard;
 }>();
+
+const destructive = computed(() => isDestructiveCard(props.card));
 
 const emit = defineEmits<{
   confirm: [card: ActionCard];
@@ -80,10 +84,11 @@ const emit = defineEmits<{
       </button>
       <button
         type="button"
-        class="min-h-[38px] rounded-xl bg-accent text-white font-medium"
+        class="min-h-[38px] rounded-xl text-white font-medium"
+        :class="destructive ? 'bg-danger' : 'bg-accent'"
         @click="emit('confirm', card)"
       >
-        确认执行
+        {{ destructive ? '确认删除' : '确认执行' }}
       </button>
     </div>
   </div>
