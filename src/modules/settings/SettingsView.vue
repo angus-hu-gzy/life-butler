@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Sun, Moon, Monitor } from 'lucide-vue-next';
 import { useSettingsStore } from '@/modules/settings/settingsStore';
+import ModelSettingsPanel from '@/modules/settings/ModelSettingsPanel.vue';
+import PersonaSettingsPanel from '@/modules/settings/PersonaSettingsPanel.vue';
+import BriefingSettingsPanel from '@/modules/settings/BriefingSettingsPanel.vue';
 import BackupPanel from '@/modules/settings/BackupPanel.vue';
 import { platformBridge } from '@/platform';
 
@@ -39,13 +42,16 @@ const themeOptions = [
       </div>
     </section>
 
+    <ModelSettingsPanel />
+    <PersonaSettingsPanel />
+    <BriefingSettingsPanel />
     <BackupPanel />
 
     <section class="bg-surface rounded-2xl border border-line p-4 text-xs text-ink-muted space-y-1">
       <div class="font-medium text-ink">运行环境信息</div>
       <div>当前平台：{{ platformBridge.isNative ? 'Android 原生（Capacitor）' : 'PC / Web 浏览器调试模式' }}</div>
       <div>数据存储：纯端侧本地优先（Dexie IndexedDB + 附件分离存储）</div>
-      <div>版本：v0.1.0（M0–M1 基线已就绪）</div>
+      <div>版本：v1.1（P0 全功能基线）</div>
     </section>
   </div>
 </template>

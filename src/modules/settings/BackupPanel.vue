@@ -3,6 +3,10 @@ import { ref } from 'vue';
 import { Download, Upload, ShieldCheck, AlertTriangle } from 'lucide-vue-next';
 import { backupService, type BackupPreview } from '@/repositories/backupService';
 import { useSettingsStore } from '@/modules/settings/settingsStore';
+import { reconcileSchedules } from '@/modules/reminders/scheduler';
+import { useReminderStore } from '@/modules/reminders/reminderStore';
+import { useStudyStore } from '@/modules/study/studyStore';
+import { useMemoStore } from '@/modules/memos/memoStore';
 
 const settingsStore = useSettingsStore();
 
@@ -74,8 +78,15 @@ async function handleImport(mode: 'merge' | 'overwrite'): Promise<void> {
   busy.value = true;
   errorText.value = '';
   try {
-    await backupService.importBackup(selectedFile.value, mode);
-    await settingsStore.load();
+    await backupService.importBackup(selectedFile.value, mode, async () => {
+      await reconcileSchedules();
+    });
+    await Promise.all([
+      settingsStore.load(),
+      useReminderStore().load(),
+      useStudyStore().load(),
+      useMemoStore().load(),
+    ]);
     statusText.value = mode === 'merge' ? '合并导入完成。' : '覆盖导入完成。';
     selectedFile.value = null;
     preview.value = null;
