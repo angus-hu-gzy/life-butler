@@ -1,19 +1,33 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import dayjs from 'dayjs';
-import type { StudyGoal, StudyMilestone, StudyTask } from '@/domain/types';
-import { studyRepo, reminderRepo } from '@/repositories/localRepos';
+import type { FocusSession, ReviewItem, StudyGoal, StudyMilestone, StudyTask } from '@/domain/types';
+import {
+  focusSessionRepo,
+  reminderRepo,
+  reviewItemRepo,
+  studyRepo,
+} from '@/repositories/localRepos';
 import { calculateGoalProgress, calculateWeeklyDelta } from '@/modules/study/progress';
+import { advanceReview, computeInitialReviewDate } from '@/modules/study/ebbinghaus';
+import { buildHeatmapGrid, calculateFocusStats, calculateStudyStreak } from '@/modules/study/heatmap';
 import { useReminderStore } from '@/modules/reminders/reminderStore';
 
 export const useStudyStore = defineStore('study', () => {
   const goals = ref<StudyGoal[]>([]);
   const milestones = ref<StudyMilestone[]>([]);
   const tasks = ref<StudyTask[]>([]);
+  const focusSessions = ref<FocusSession[]>([]);
+  const reviewItems = ref<ReviewItem[]>([]);
   const loading = ref(false);
 
   const activeGoals = computed(() => goals.value.filter((g) => g.status === 'active'));
   const weeklyDelta = computed(() => calculateWeeklyDelta(tasks.value));
+  const focusStats = computed(() => calculateFocusStats(focusSessions.value));
+  const heatmapGrid = computed(() =>
+    buildHeatmapGrid(tasks.value, focusSessions.value, reviewItems.value, 12),
+  );
+  const studyStreak = computed(() => calculateStudyStreak(heatmapGrid.value));
 
   const todayTasks = computed(() => {
     const today = dayjs().format('YYYY-MM-DD');
@@ -21,6 +35,26 @@ export const useStudyStore = defineStore('study', () => {
       .filter((t) => t.scheduledDate <= today && t.status !== 'done')
       .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
   });
+
+  const dueReviews = computed(() => {
+    const today = dayjs().format('YYYY-MM-DD');
+    return reviewItems.value
+      .filter((r) => r.status === 'active' && r.nextReviewDate <= today)
+      .sort((a, b) => a.nextReviewDate.localeCompare(b.nextReviewDate));
+  });
+
+  const upcomingReviews = computed(() => {
+    const today = dayjs().format('YYYY-MM-DD');
+    return reviewItems.value
+      .filter((r) => r.status === 'active' && r.nextReviewDate > today)
+      .sort((a, b) => a.nextReviewDate.localeCompare(b.nextReviewDate));
+  });
+
+  const masteredReviews = computed(() =>
+    reviewItems.value
+      .filter((r) => r.status === 'mastered')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+  );
 
   function goalTasks(goalId: string): StudyTask[] {
     return tasks.value.filter((t) => t.goalId === goalId);
@@ -39,14 +73,18 @@ export const useStudyStore = defineStore('study', () => {
   async function load(): Promise<void> {
     loading.value = true;
     try {
-      const [g, m, t] = await Promise.all([
+      const [g, m, t, fs, ri] = await Promise.all([
         studyRepo.listGoals(),
         studyRepo.listMilestones(),
         studyRepo.listTasks(),
+        focusSessionRepo.list(),
+        reviewItemRepo.list(),
       ]);
       goals.value = g;
       milestones.value = m;
       tasks.value = t;
+      focusSessions.value = fs;
+      reviewItems.value = ri;
     } finally {
       loading.value = false;
     }
@@ -94,7 +132,11 @@ export const useStudyStore = defineStore('study', () => {
     await load();
   }
 
-  async function createMilestone(goalId: string, title: string, targetDate?: string | null): Promise<StudyMilestone> {
+  async function createMilestone(
+    goalId: string,
+    title: string,
+    targetDate?: string | null,
+  ): Promise<StudyMilestone> {
     const current = goalMilestones(goalId);
     const record = await studyRepo.createMilestone({
       goalId,
@@ -148,15 +190,16 @@ export const useStudyStore = defineStore('study', () => {
     return task;
   }
 
-  async function toggleTaskDone(taskId: string): Promise<void> {
+  async function toggleTaskDone(taskId: string): Promise<{ completedNow: boolean; task?: StudyTask }> {
     const task = await studyRepo.getTaskById(taskId);
-    if (!task) return;
+    if (!task) return { completedNow: false };
     const isNowDone = task.status !== 'done';
-    await studyRepo.updateTask(taskId, {
+    const updated = await studyRepo.updateTask(taskId, {
       status: isNowDone ? 'done' : 'todo',
       completedAt: isNowDone ? new Date().toISOString() : null,
     });
     await load();
+    return { completedNow: isNowDone, task: updated };
   }
 
   async function bindTaskReminder(taskId: string, timeHHMM: string): Promise<void> {
@@ -247,14 +290,94 @@ export const useStudyStore = defineStore('study', () => {
     await load();
   }
 
+  // ---- 番茄钟专注记录 ----
+  async function logFocusSession(input: {
+    goalId?: string | null;
+    taskId?: string | null;
+    taskTitle: string;
+    plannedMinutes: number;
+    actualMinutes: number;
+    completed: boolean;
+    startedAt: string;
+    endedAt: string;
+  }): Promise<FocusSession> {
+    const record = await focusSessionRepo.create({
+      date: dayjs(input.endedAt).format('YYYY-MM-DD'),
+      goalId: input.goalId ?? null,
+      taskId: input.taskId ?? null,
+      taskTitle: input.taskTitle.trim() || '自由专注',
+      plannedMinutes: input.plannedMinutes,
+      actualMinutes: Math.max(1, Math.round(input.actualMinutes)),
+      completed: input.completed,
+      startedAt: input.startedAt,
+      endedAt: input.endedAt,
+    });
+    await load();
+    return record;
+  }
+
+  async function deleteFocusSession(id: string): Promise<void> {
+    await focusSessionRepo.softDelete(id);
+    await load();
+  }
+
+  // ---- 艾宾浩斯间隔复习（1/3/7/14 天）----
+  async function enrollReview(input: {
+    title: string;
+    note?: string;
+    goalId?: string | null;
+    sourceTaskId?: string | null;
+  }): Promise<ReviewItem> {
+    if (input.sourceTaskId) {
+      const existing = await reviewItemRepo.findBySourceTaskId(input.sourceTaskId);
+      if (existing) return existing;
+    }
+    const record = await reviewItemRepo.create({
+      title: input.title.trim(),
+      note: input.note?.trim() || undefined,
+      goalId: input.goalId ?? null,
+      sourceTaskId: input.sourceTaskId ?? null,
+      stage: 0,
+      nextReviewDate: computeInitialReviewDate(),
+      completedCount: 0,
+      status: 'active',
+      lastReviewedAt: null,
+      reminderId: null,
+    });
+    await load();
+    return record;
+  }
+
+  async function submitReview(id: string, remembered: boolean): Promise<ReviewItem | undefined> {
+    const existing = await reviewItemRepo.getById(id);
+    if (!existing) return undefined;
+    const patch = advanceReview(existing, remembered);
+    const updated = await reviewItemRepo.update(id, patch);
+    await load();
+    return updated;
+  }
+
+  async function deleteReview(id: string): Promise<void> {
+    await reviewItemRepo.softDelete(id);
+    await load();
+  }
+
   return {
     goals,
     milestones,
     tasks,
+    focusSessions,
+    reviewItems,
     loading,
     activeGoals,
     weeklyDelta,
+    focusStats,
+    heatmapGrid,
+    studyStreak,
     todayTasks,
+    dueReviews,
+    upcomingReviews,
+    masteredReviews,
     goalTasks,
     goalMilestones,
     goalProgress,
@@ -271,5 +394,10 @@ export const useStudyStore = defineStore('study', () => {
     postponeTaskToTomorrow,
     postponeAllIncompleteToday,
     deleteTask,
+    logFocusSession,
+    deleteFocusSession,
+    enrollReview,
+    submitReview,
+    deleteReview,
   };
 });

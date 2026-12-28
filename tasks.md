@@ -186,3 +186,17 @@ flowchart LR
   - 目标：在项目内补充简明 `README.md`（安装、BYOK 配置、国产 ROM 省电设置指南、备份建议），更新 `spec.md` 版本状态为 `v1.1 P0 已结项`。
   - 关键产物：`README.md`、更新后的 `spec.md`。
   - 验证 / DoD：文档与代码实现一致，无过期字段或失效链接。
+
+---
+
+## Milestone 8：V2.1 学习进阶（番茄钟 + 热力图 + 艾宾浩斯复习）
+
+- [x] **T8.1 Dexie v1→v2 数据层与向后兼容备份升级**
+  - 目标：新增 `FocusSession`、`ReviewItem` 实体与 Dexie v2 表；`backupService` 兼容 v1 旧备份包导入并纳入新表导出。
+  - 关键产物：`src/domain/types.ts`、`src/repositories/db.ts`、`src/repositories/interfaces.ts`、`src/repositories/localRepos.ts`、`src/repositories/backupService.ts`。
+- [x] **T8.2 艾宾浩斯间隔复习与热力图纯逻辑 + 单测**
+  - 目标：实现 1/3/7/14 天推进/模糊重置、`12 周 × 7 天` 综合热力图网格、连续学习天数与专注时长周环比统计。
+  - 关键产物：`src/modules/study/ebbinghaus.ts`、`src/modules/study/ebbinghaus.test.ts`、`src/modules/study/heatmap.ts`、`src/modules/study/heatmap.test.ts`。
+- [x] **T8.3 落地 `PomodoroPanel`、`StudyHeatmapSvg` 与 `ReviewQueuePanel` 并接入管家摘要**
+  - 目标：`学习` 页升级为 `目标计划 / 番茄专注 / 间隔复习` 三分段视图，任务完成后一键加入复习，今日专注时长与到期复习数注入管家 Prompt 上下文。
+  - 关键产物：`src/shared/components/StudyHeatmapSvg.vue`、`src/modules/study/PomodoroPanel.vue`、`src/modules/study/ReviewQueuePanel.vue`、`src/modules/study/StudyView.vue`、`src/agent/promptBuilder.ts`。

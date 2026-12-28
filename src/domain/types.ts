@@ -1,6 +1,6 @@
 export const LOCAL_USER_ID = 'local-user';
-export const CURRENT_SCHEMA_VERSION = 1;
-export const APP_VERSION = '0.1.0';
+export const CURRENT_SCHEMA_VERSION = 2;
+export const APP_VERSION = '0.2.0';
 
 export interface BaseEntity {
   id: string; // UUID v4
@@ -59,6 +59,33 @@ export interface StudyTask extends BaseEntity {
   status: 'todo' | 'done' | 'postponed';
   reminderId?: string | null; // 关联提醒 ID（顺延时联动更新）
   completedAt?: string | null;
+}
+
+export interface FocusSession extends BaseEntity {
+  date: string; // YYYY-MM-DD
+  goalId?: string | null;
+  taskId?: string | null;
+  taskTitle: string;
+  plannedMinutes: number;
+  actualMinutes: number;
+  completed: boolean;
+  startedAt: string; // ISO 8601
+  endedAt: string; // ISO 8601
+}
+
+export type ReviewStage = 0 | 1 | 2 | 3; // 分别对应 1 / 3 / 7 / 14 天间隔
+
+export interface ReviewItem extends BaseEntity {
+  sourceTaskId?: string | null;
+  goalId?: string | null;
+  title: string;
+  note?: string;
+  stage: ReviewStage;
+  nextReviewDate: string; // YYYY-MM-DD
+  completedCount: number;
+  status: 'active' | 'mastered';
+  lastReviewedAt?: string | null;
+  reminderId?: string | null;
 }
 
 export interface MemoChecklistItem {

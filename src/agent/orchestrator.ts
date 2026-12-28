@@ -54,10 +54,12 @@ export async function runAgentTurn(params: {
   const todayStr = dayjs().format('YYYY-MM-DD');
   const thirtyDaysAgo = dayjs().subtract(30, 'day').format('YYYY-MM-DD');
 
-  const [memories, allReminders, allTasks, recentMoods, recentLogs] = await Promise.all([
+  const [memories, allReminders, allTasks, focusSessions, reviewItems, recentMoods, recentLogs] = await Promise.all([
     repos.memoryRepo.list(),
     repos.reminderRepo.list(),
     repos.studyRepo.listTasks(),
+    repos.focusSessionRepo.list({ from: todayStr, to: todayStr }),
+    repos.reviewItemRepo.list('active'),
     repos.moodRepo.list({ from: dayjs().subtract(7, 'day').format('YYYY-MM-DD'), to: todayStr }),
     repos.microActionLogRepo.list({ from: thirtyDaysAgo, to: todayStr }),
   ]);
@@ -70,6 +72,8 @@ export async function runAgentTurn(params: {
       dayjs(r.triggerAt).format('YYYY-MM-DD') === todayStr,
   );
   const todayTasks = allTasks.filter((t) => t.scheduledDate <= todayStr && t.status !== 'done');
+  const todayFocusMinutes = focusSessions.reduce((sum, s) => sum + Math.max(0, s.actualMinutes), 0);
+  const dueReviewCount = reviewItems.filter((r) => r.nextReviewDate <= todayStr).length;
 
   const systemPrompt = buildSystemPrompt({
     settings,
@@ -77,6 +81,8 @@ export async function runAgentTurn(params: {
     todayReminders,
     overdueReminders,
     todayTasks,
+    todayFocusMinutes,
+    dueReviewCount,
     recentMoods,
     recentMicroActionLogs: recentLogs,
     history: params.history,

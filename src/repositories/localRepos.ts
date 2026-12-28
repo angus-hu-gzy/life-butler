@@ -6,12 +6,14 @@ import {
   type ChatMessage,
   type ChatSession,
   type DailyReview,
+  type FocusSession,
   type Memo,
   type MemoryCategory,
   type MemoryItem,
   type MicroActionLog,
   type MoodEntry,
   type Reminder,
+  type ReviewItem,
   type StudyGoal,
   type StudyMilestone,
   type StudyTask,
@@ -20,11 +22,13 @@ import { db, type LifeButlerDB } from '@/repositories/db';
 import type {
   IChatRepo,
   IDailyReviewRepo,
+  IFocusSessionRepo,
   IMemoRepo,
   IMemoryRepo,
   IMicroActionLogRepo,
   IMoodRepo,
   IReminderRepo,
+  IReviewItemRepo,
   ISettingsRepo,
   IStudyRepo,
   NewEntityInput,
@@ -478,9 +482,67 @@ export function createLocalRepositories(database: LifeButlerDB = db) {
     },
   };
 
+  const focusSessionRepo: IFocusSessionRepo = {
+    async list(dateRange): Promise<FocusSession[]> {
+      let items = (await database.focusSessions.toArray()).filter(isNotDeleted);
+      if (dateRange) {
+        items = items.filter((s) => s.date >= dateRange.from && s.date <= dateRange.to);
+      }
+      return items.sort((a, b) => b.endedAt.localeCompare(a.endedAt));
+    },
+    async create(input: NewEntityInput<FocusSession>): Promise<FocusSession> {
+      const record: FocusSession = { ...initBase(input.id), ...input };
+      await database.focusSessions.put(record);
+      return record;
+    },
+    async softDelete(id: string): Promise<boolean> {
+      const existing = await database.focusSessions.get(id);
+      if (!existing || existing.deletedAt) return false;
+      const ts = nowIso();
+      await database.focusSessions.put({ ...existing, deletedAt: ts, updatedAt: ts });
+      return true;
+    },
+  };
+
+  const reviewItemRepo: IReviewItemRepo = {
+    async list(status): Promise<ReviewItem[]> {
+      let items = (await database.reviewItems.toArray()).filter(isNotDeleted);
+      if (status) items = items.filter((r) => r.status === status);
+      return items.sort((a, b) => a.nextReviewDate.localeCompare(b.nextReviewDate));
+    },
+    async getById(id: string): Promise<ReviewItem | undefined> {
+      return database.reviewItems.get(id);
+    },
+    async findBySourceTaskId(sourceTaskId: string): Promise<ReviewItem | undefined> {
+      const items = await database.reviewItems.where('sourceTaskId').equals(sourceTaskId).toArray();
+      return items.find(isNotDeleted);
+    },
+    async create(input: NewEntityInput<ReviewItem>): Promise<ReviewItem> {
+      const record: ReviewItem = { ...initBase(input.id), ...input };
+      await database.reviewItems.put(record);
+      return record;
+    },
+    async update(id, patch): Promise<ReviewItem | undefined> {
+      const existing = await database.reviewItems.get(id);
+      if (!existing) return undefined;
+      const updated: ReviewItem = { ...existing, ...patch, updatedAt: nowIso() };
+      await database.reviewItems.put(updated);
+      return updated;
+    },
+    async softDelete(id: string): Promise<boolean> {
+      const existing = await database.reviewItems.get(id);
+      if (!existing || existing.deletedAt) return false;
+      const ts = nowIso();
+      await database.reviewItems.put({ ...existing, deletedAt: ts, updatedAt: ts });
+      return true;
+    },
+  };
+
   return {
     reminderRepo,
     studyRepo,
+    focusSessionRepo,
+    reviewItemRepo,
     memoRepo,
     moodRepo,
     dailyReviewRepo,
@@ -494,6 +556,8 @@ export function createLocalRepositories(database: LifeButlerDB = db) {
 export const {
   reminderRepo,
   studyRepo,
+  focusSessionRepo,
+  reviewItemRepo,
   memoRepo,
   moodRepo,
   dailyReviewRepo,

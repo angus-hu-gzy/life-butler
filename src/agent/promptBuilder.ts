@@ -18,13 +18,15 @@ export interface PromptContextInput {
   todayReminders: Reminder[];
   overdueReminders: Reminder[];
   todayTasks: StudyTask[];
+  todayFocusMinutes?: number;
+  dueReviewCount?: number;
   recentMoods: MoodEntry[];
   recentMicroActionLogs: MicroActionLog[];
   history: ChatMessage[];
 }
 
 export function buildSystemPrompt(input: PromptContextInput): string {
-  const { settings, memories, todayReminders, overdueReminders, todayTasks, recentMoods, recentMicroActionLogs } = input;
+  const { settings, memories, todayReminders, overdueReminders, todayTasks, todayFocusMinutes = 0, dueReviewCount = 0, recentMoods, recentMicroActionLogs } = input;
   const nowStr = `${dayjs().format('YYYY-MM-DD HH:mm (dddd)')}，ISO 参考：${dayjs().format('YYYY-MM-DDTHH:mm:ssZ')}`;
   const userLabel = settings.userNickname ? `称呼用户为「${settings.userNickname}」` : '自然称呼用户即可';
 
@@ -42,6 +44,7 @@ export function buildSystemPrompt(input: PromptContextInput): string {
     `今日待完成学习任务：${todayTasks.length} 项${
       todayTasks.length > 0 ? `（如：${todayTasks.slice(0, 4).map((t) => t.title).join('、')}）` : ''
     }`,
+    `今日专注时长：${todayFocusMinutes} 分钟；到期艾宾浩斯复习：${dueReviewCount} 项`,
     recentMoods.length > 0
       ? `近期情绪记录：${recentMoods.slice(0, 3).map((m) => `${m.date} ${m.score}/5`).join('，')}`
       : '近期情绪记录：暂无',

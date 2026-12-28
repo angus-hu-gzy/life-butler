@@ -165,6 +165,8 @@ function cancelPreview(): void {
         <span>提醒：{{ preview.manifest.counts.reminders }}</span>
         <span>学习目标：{{ preview.manifest.counts.studyGoals }}</span>
         <span>学习任务：{{ preview.manifest.counts.studyTasks }}</span>
+        <span>专注记录：{{ preview.manifest.counts.focusSessions }}</span>
+        <span>复习条目：{{ preview.manifest.counts.reviewItems }}</span>
         <span>备忘：{{ preview.manifest.counts.memos }}</span>
         <span>情绪记录：{{ preview.manifest.counts.moodEntries }}</span>
         <span>晚间复盘：{{ preview.manifest.counts.dailyReviews }}</span>

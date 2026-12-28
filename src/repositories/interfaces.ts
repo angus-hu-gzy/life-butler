@@ -3,12 +3,14 @@ import type {
   ChatMessage,
   ChatSession,
   DailyReview,
+  FocusSession,
   Memo,
   MemoryCategory,
   MemoryItem,
   MicroActionLog,
   MoodEntry,
   Reminder,
+  ReviewItem,
   StudyGoal,
   StudyMilestone,
   StudyTask,
@@ -100,6 +102,21 @@ export interface IChatRepo {
   listMessages(sessionId: string): Promise<ChatMessage[]>;
   addMessage(input: NewEntityInput<ChatMessage>): Promise<ChatMessage>;
   updateMessage(id: string, patch: Partial<Omit<ChatMessage, 'id' | 'userId' | 'createdAt'>>): Promise<ChatMessage | undefined>;
+}
+
+export interface IFocusSessionRepo {
+  list(dateRange?: { from: string; to: string }): Promise<FocusSession[]>;
+  create(input: NewEntityInput<FocusSession>): Promise<FocusSession>;
+  softDelete(id: string): Promise<boolean>;
+}
+
+export interface IReviewItemRepo {
+  list(status?: ReviewItem['status']): Promise<ReviewItem[]>;
+  getById(id: string): Promise<ReviewItem | undefined>;
+  findBySourceTaskId(sourceTaskId: string): Promise<ReviewItem | undefined>;
+  create(input: NewEntityInput<ReviewItem>): Promise<ReviewItem>;
+  update(id: string, patch: Partial<Omit<ReviewItem, 'id' | 'userId' | 'createdAt'>>): Promise<ReviewItem | undefined>;
+  softDelete(id: string): Promise<boolean>;
 }
 
 export interface ISettingsRepo {

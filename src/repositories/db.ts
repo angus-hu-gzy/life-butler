@@ -5,11 +5,13 @@ import type {
   ChatMessage,
   ChatSession,
   DailyReview,
+  FocusSession,
   Memo,
   MemoryItem,
   MicroActionLog,
   MoodEntry,
   Reminder,
+  ReviewItem,
   StudyGoal,
   StudyMilestone,
   StudyTask,
@@ -20,6 +22,8 @@ export class LifeButlerDB extends Dexie {
   studyGoals!: Table<StudyGoal, string>;
   studyMilestones!: Table<StudyMilestone, string>;
   studyTasks!: Table<StudyTask, string>;
+  focusSessions!: Table<FocusSession, string>;
+  reviewItems!: Table<ReviewItem, string>;
   memos!: Table<Memo, string>;
   attachmentBlobs!: Table<AttachmentBlobRecord, string>;
   moodEntries!: Table<MoodEntry, string>;
@@ -38,6 +42,24 @@ export class LifeButlerDB extends Dexie {
       studyGoals: 'id, userId, status, targetDate, deletedAt',
       studyMilestones: 'id, userId, goalId, order, deletedAt',
       studyTasks: 'id, userId, goalId, milestoneId, scheduledDate, status, reminderId, deletedAt',
+      memos: 'id, userId, pinned, archived, *tags, updatedAt, deletedAt',
+      attachmentBlobs: 'key, createdAt',
+      moodEntries: 'id, userId, date, score, deletedAt',
+      dailyReviews: 'id, userId, date, deletedAt',
+      microActionLogs: 'id, userId, actionId, date, createdAt',
+      memoryItems: 'id, userId, category, updatedAt, deletedAt',
+      chatSessions: 'id, userId, lastMessageAt, deletedAt',
+      chatMessages: 'id, userId, sessionId, createdAt, deletedAt',
+      settings: 'id',
+    });
+
+    this.version(2).stores({
+      reminders: 'id, userId, status, triggerAt, level, [sourceType+sourceId], deletedAt',
+      studyGoals: 'id, userId, status, targetDate, deletedAt',
+      studyMilestones: 'id, userId, goalId, order, deletedAt',
+      studyTasks: 'id, userId, goalId, milestoneId, scheduledDate, status, reminderId, deletedAt',
+      focusSessions: 'id, userId, date, goalId, taskId, deletedAt',
+      reviewItems: 'id, userId, nextReviewDate, status, sourceTaskId, deletedAt',
       memos: 'id, userId, pinned, archived, *tags, updatedAt, deletedAt',
       attachmentBlobs: 'key, createdAt',
       moodEntries: 'id, userId, date, score, deletedAt',

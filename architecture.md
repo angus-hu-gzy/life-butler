@@ -337,7 +337,7 @@ export interface AppSettings {
     dndBlockAutoLlm: boolean; // 默认 true：静默时段熔断自动后台 LLM 润色/寄语
   };
   onboardingCompleted: boolean;
-  schemaVersion: number;      // 当前 1
+  schemaVersion: number;      // 当前 2（v2 新增 focusSessions 与 reviewItems 表）
 }
 ```
 
