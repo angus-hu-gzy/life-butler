@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #faf7f2;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f2ece3;
+  --border-line: #e6ddd2;
+  --text-primary: #2d2620;
+  --text-secondary: #6e6359;
+  --accent-primary: #c97a4b;
+  --accent-soft: #f5e5da;
+  --success: #5e8b6e;
+  --warning: #c88a3b;
+  --danger: #b85a50;
+}
+
+[data-theme='dark'] {
+  --bg-canvas: #1b1917;
+  --bg-surface: #262320;
+  --bg-subtle: #322e2a;
+  --border-line: #3b3631;
+  --text-primary: #efeae2;
+  --text-secondary: #b5aba0;
+  --accent-primary: #e0986b;
+  --accent-soft: #3f2e23;
+  --success: #7eb08f;
+  --warning: #e2ac62;
+  --danger: #d97e74;
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-line: var(--border-line);
+  --color-ink: var(--text-primary);
+  --color-ink-muted: var(--text-secondary);
+  --color-accent: var(--accent-primary);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
