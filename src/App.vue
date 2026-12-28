@@ -7,7 +7,7 @@ import FatFishPet from '@/modules/butler/FatFishPet.vue';
 import { useSettingsStore } from '@/modules/settings/settingsStore';
 import { useButlerStore } from '@/modules/butler/butlerStore';
 import { useReminderStore } from '@/modules/reminders/reminderStore';
-import { bindNativeSchedulerListeners, reconcileSchedules } from '@/modules/reminders/scheduler';
+import { bindNativeSchedulerListeners, isInDndWindow, reconcileSchedules } from '@/modules/reminders/scheduler';
 import { platformBridge } from '@/platform';
 import { requestPersistentStorage } from '@/repositories/db';
 
@@ -23,6 +23,13 @@ const showPet = computed(
     settingsStore.settings.pet.enabled &&
     (settingsStore.settings.pet.scope === 'global' || route.path === '/butler'),
 );
+const pendingReminderCount = computed(
+  () => reminderStore.overdueReminders.length + reminderStore.todayReminders.length,
+);
+const inDnd = computed(() => {
+  const b = settingsStore.settings.briefing;
+  return isInDndWindow(b.dndEnabled, b.dndStart, b.dndEnd);
+});
 
 onMounted(async () => {
   await Promise.all([settingsStore.load(), platformBridge.init(), requestPersistentStorage()]);
@@ -48,6 +55,8 @@ onMounted(async () => {
       :mood="butlerStore.petMood"
       :external-bubble="butlerStore.petBubble"
       :external-thought="butlerStore.petThought"
+      :pending-count="pendingReminderCount"
+      :in-dnd="inDnd"
       @open-butler="router.push('/butler')"
     />
   </div>

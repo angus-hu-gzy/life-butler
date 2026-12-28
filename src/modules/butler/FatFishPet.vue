@@ -9,12 +9,16 @@ const props = withDefaults(
     mood?: PetMood;
     externalBubble?: string;
     externalThought?: string;
+    pendingCount?: number;
+    inDnd?: boolean;
   }>(),
   {
     enabled: true,
     mood: 'calm',
     externalBubble: '',
     externalThought: '',
+    pendingCount: 0,
+    inDnd: false,
   },
 );
 
@@ -44,6 +48,8 @@ const breathing = ref(false);
 const bubbleText = ref('');
 const thoughtText = ref('');
 const localMood = ref<PetMood>(props.mood);
+const autoSleepy = ref(false);
+const displayMood = computed<PetMood>(() => (autoSleepy.value ? 'sleepy' : localMood.value));
 const moveMode = ref<'rest' | 'wander' | 'calm'>('rest');
 const actionAnim = ref<'' | 'petpet' | 'chew' | 'stretch'>('');
 
@@ -127,6 +133,61 @@ let animTimer: ReturnType<typeof setTimeout> | null = null;
 let fxSeq = 0;
 let lastPawAt = 0;
 
+// ---- 三段式自然待机状态（零 API 消耗）----
+let lastInteractAt = Date.now();
+let idleStage: 0 | 1 | 2 | 3 = 0;
+let stage1Ms = 25000 + Math.random() * 20000; // 25~45s 轻表情
+let stage2Ms = 70000 + Math.random() * 30000; // 70~100s 短句气泡
+const STAGE3_MS = 180000; // 3 分钟后犯困打盹
+let nextSleepZzzAt = 0;
+
+const IDLE_EMOJIS = ['🎵', '✨', '🐾', '🐟'];
+
+function resetIdle(): void {
+  autoSleepy.value = false;
+  idleStage = 0;
+  lastInteractAt = Date.now();
+  stage1Ms = 25000 + Math.random() * 20000;
+  stage2Ms = 70000 + Math.random() * 30000;
+}
+
+function pickIdleLine(): string {
+  const comfort = [
+    '别硬扛呀，点我一起做 4 秒深呼吸吧',
+    '累了就发会儿呆，我陪着你～',
+    '不用一下子做完，先照顾好自己。',
+  ];
+  if (localMood.value === 'stressed' || localMood.value === 'sleepy') {
+    return comfort[Math.floor(Math.random() * comfort.length)];
+  }
+  if (props.pendingCount > 0 && Math.random() < 0.35) {
+    return `今天还有 ${props.pendingCount} 条待办，不急，一条条来～`;
+  }
+  const hour = new Date().getHours();
+  if (hour >= 6 && hour < 12) {
+    const lines = [
+      '今天先从最轻的那件小事开始吧',
+      '伸个懒腰，状态慢慢热起来～',
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+  if (hour >= 12 && hour < 18) {
+    const lines = [
+      '盯屏幕挺久了吧？远眺窗外 20 秒喵',
+      '下午容易犯困，去接杯温水吗？',
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+  if (hour >= 18 && hour < 23) {
+    const lines = [
+      '今天辛苦啦，做不完的就留给明天吧',
+      '要不点开晚间复盘记一笔？',
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+  return '好晚了呀…早点放空休息吧 🌙';
+}
+
 function showBubble(text: string, thought = '', durationMs = 5500): void {
   bubbleText.value = text;
   thoughtText.value = thought;
@@ -198,11 +259,15 @@ watch(
 watch(
   () => props.externalBubble,
   (txt) => {
-    if (txt) showBubble(txt, props.externalThought, 6500);
+    if (txt) {
+      resetIdle();
+      showBubble(txt, props.externalThought, 6500);
+    }
   },
 );
 
 function setMoveMode(mode: 'rest' | 'wander' | 'calm'): void {
+  resetIdle();
   moveMode.value = mode;
   if (mode === 'wander') {
     nextWanderPickAt = 0;
@@ -213,6 +278,7 @@ function setMoveMode(mode: 'rest' | 'wander' | 'calm'): void {
 }
 
 function feedSnack(): void {
+  resetIdle();
   spawnFx('🐟', 'snack');
   spawnFx('💛', 'heart');
   triggerAnim('chew', 900);
@@ -221,6 +287,7 @@ function feedSnack(): void {
 }
 
 function toggleBreathing(): void {
+  resetIdle();
   breathing.value = !breathing.value;
   if (breathing.value) {
     showBubble('跟着光环吸气 4 秒…慢慢呼气 6 秒…', '肩颈放松一点点', 12000);
@@ -231,6 +298,7 @@ function toggleBreathing(): void {
 }
 
 function onPointerDown(ev: PointerEvent): void {
+  resetIdle();
   dragging.value = true;
   flying.value = false;
   dragSamples = [{ t: performance.now(), x: ev.clientX, y: ev.clientY }];
@@ -363,8 +431,39 @@ function loop(nowMs: number): void {
         }
       } else {
         isWalking.value = false;
-        idlePhase += dt * 2.2;
-        dyn.offsetY = Math.sin(idlePhase) * 1.4;
+        idlePhase += dt * (autoSleepy.value ? 1.2 : 2.2);
+        dyn.offsetY = Math.sin(idlePhase) * (autoSleepy.value ? 0.9 : 1.4);
+
+        // 三段式自然待机反馈（仅在「待命」且菜单未打开、未呼吸练习时生效）
+        if (moveMode.value === 'rest' && !menuOpen.value && !breathing.value) {
+          const elapsed = Date.now() - lastInteractAt;
+          if (props.inDnd) {
+            if (elapsed >= STAGE3_MS && idleStage < 3) {
+              idleStage = 3;
+              autoSleepy.value = true;
+              nextSleepZzzAt = nowMs + 8000;
+            }
+          } else if (idleStage === 0 && elapsed >= stage1Ms) {
+            idleStage = 1;
+            const emoji = IDLE_EMOJIS[Math.floor(Math.random() * IDLE_EMOJIS.length)];
+            spawnFx(emoji, 'heart');
+            triggerAnim(Math.random() < 0.5 ? 'petpet' : 'stretch', 750);
+          } else if (idleStage === 1 && elapsed >= stage2Ms) {
+            idleStage = 2;
+            if (!bubbleText.value) {
+              showBubble(pickIdleLine(), '', 4200);
+            }
+          } else if (idleStage < 3 && elapsed >= STAGE3_MS) {
+            idleStage = 3;
+            autoSleepy.value = true;
+            nextSleepZzzAt = nowMs + 8000;
+          }
+
+          if (idleStage === 3 && autoSleepy.value && nowMs >= nextSleepZzzAt) {
+            spawnFx('💤', 'heart');
+            nextSleepZzzAt = nowMs + 18000;
+          }
+        }
       }
     }
 
@@ -420,7 +519,7 @@ onBeforeUnmount(() => {
       type="button"
       title="呼出小橘猫陪伴桌宠"
       class="pointer-events-auto fixed right-0 bottom-28 flex items-center gap-1.5 pl-2.5 pr-2 py-2 rounded-l-full bg-surface/95 border border-r-0 border-line shadow-md text-xs text-ink font-medium hover:pr-3 transition-all"
-      @click="minimized = false; savePetPos()"
+      @click="minimized = false; resetIdle(); savePetPos()"
     >
       <span class="w-2.5 h-2.5 rounded-full bg-accent"></span>
       <span>小猫</span>
@@ -463,7 +562,7 @@ onBeforeUnmount(() => {
       <div
         v-if="bubbleText || thoughtText || menuOpen"
         class="absolute w-56 rounded-2xl bg-surface/95 backdrop-blur border border-line shadow-lg p-3 space-y-2 text-xs cat-bubble-in"
-        :class="bubblePosClass()"
+        :class="[bubblePosClass(), menuOpen ? 'pointer-events-auto' : 'pointer-events-none']"
         @pointerdown.stop
       >
         <div class="flex items-start justify-between gap-2">
@@ -475,7 +574,7 @@ onBeforeUnmount(() => {
           </div>
           <button
             type="button"
-            class="text-ink-muted hover:text-ink text-[11px] shrink-0"
+            class="pointer-events-auto text-ink-muted hover:text-ink text-[11px] shrink-0"
             aria-label="关闭气泡"
             @click="closeBubble"
           >
@@ -546,21 +645,21 @@ onBeforeUnmount(() => {
       <!-- 小猫主体（6 图层分件骨骼行走） -->
       <div class="relative cursor-grab active:cursor-grabbing origin-bottom" :style="{ transform: bodyTransform }">
         <span
-          v-if="localMood === 'spark'"
+          v-if="displayMood === 'spark'"
           class="pointer-events-none absolute -top-3 left-1/2 text-sm animate-bounce"
           :style="{ transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})` }"
         >
           ✨
         </span>
         <span
-          v-else-if="localMood === 'sleepy'"
+          v-else-if="displayMood === 'sleepy'"
           class="pointer-events-none absolute -top-2 right-0 text-[11px] font-bold text-accent"
           :style="{ transform: `scaleX(${facingRight ? 1 : -1})` }"
         >
           Zzz
         </span>
         <span
-          v-else-if="localMood === 'stressed'"
+          v-else-if="displayMood === 'stressed'"
           class="pointer-events-none absolute -top-1 right-1 text-sm"
           :style="{ transform: `scaleX(${facingRight ? 1 : -1})` }"
         >
@@ -646,5 +745,13 @@ onBeforeUnmount(() => {
 @keyframes cat-chew {
   0%, 100% { transform: scaleY(1); }
   50% { transform: scaleY(0.94); }
+}
+.cat-anim-stretch {
+  animation: cat-stretch 0.8s ease-in-out;
+}
+@keyframes cat-stretch {
+  0%, 100% { transform: scale(1, 1); }
+  45% { transform: scale(1.12, 0.88) translateY(3px); }
+  75% { transform: scale(0.96, 1.06) translateY(-2px); }
 }
 </style>
