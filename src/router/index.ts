@@ -14,7 +14,7 @@ const router = createRouter({
       path: '/reminders',
       name: 'reminders',
       component: RemindersView,
-      meta: { title: '日程提醒', isTab: true },
+      meta: { title: '日程', isTab: true },
     },
     {
       path: '/study',

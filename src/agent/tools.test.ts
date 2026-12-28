@@ -6,6 +6,8 @@ import {
   classifyToolTier,
   executeReadTool,
   executeWriteTool,
+  stripNullish,
+  TOOL_SCHEMAS,
 } from '@/agent/tools';
 import { OPENAI_TOOL_DEFINITIONS } from '@/agent/toolDefinitions';
 
@@ -64,5 +66,27 @@ describe('Agent Tool Registry (19 tools)', () => {
     );
     expect(res.reasoningTrace?.signals.length).toBeGreaterThanOrEqual(2);
     expect((res.result as { disclaimer: string }).disclaimer).toContain('不构成医疗诊断');
+  });
+
+  it('strips null optional fields, defaults level to normal, and normalizes triggerAt', () => {
+    const cleaned = stripNullish({
+      title: '取快递',
+      triggerAt: '2026-12-29 09:00',
+      note: null,
+      recurrence: null,
+    });
+    const parsed = TOOL_SCHEMAS.create_reminder.safeParse(cleaned);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.level).toBe('normal');
+      expect(parsed.data.note).toBeUndefined();
+      expect(parsed.data.triggerAt).toMatch(/^2026-12-29T/);
+    }
+
+    const bad = TOOL_SCHEMAS.create_reminder.safeParse({
+      title: '无效时间测试',
+      triggerAt: '明天早上',
+    });
+    expect(bad.success).toBe(false);
   });
 });

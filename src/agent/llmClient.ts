@@ -230,6 +230,52 @@ export async function callChatCompletion(
     let content = '';
     const tcMap = new Map<number, OpenAiToolCall>();
 
+    const processSseLine = (rawLine: string): void => {
+      const line = rawLine.trim();
+      if (!line.startsWith('data:')) return;
+      const data = line.slice(5).trim();
+      if (data === '[DONE]') return;
+      try {
+        const chunk = JSON.parse(data) as {
+          choices?: Array<{
+            delta?: {
+              content?: string;
+              tool_calls?: Array<{
+                index?: number;
+                id?: string;
+                type?: 'function';
+                function?: { name?: string; arguments?: string };
+              }>;
+            };
+          }>;
+        };
+        const delta = chunk.choices?.[0]?.delta;
+        if (!delta) return;
+        if (typeof delta.content === 'string' && delta.content) {
+          content += delta.content;
+          options.onDelta?.(delta.content);
+        }
+        if (Array.isArray(delta.tool_calls)) {
+          for (const tc of delta.tool_calls) {
+            const idx = tc.index ?? (tc.id ? tcMap.size : 0);
+            const current = tcMap.get(idx) ?? {
+              id: tc.id ?? `call_${idx}_${Date.now()}`,
+              type: 'function' as const,
+              function: { name: '', arguments: '' },
+            };
+            if (tc.id) current.id = tc.id;
+            if (tc.function?.name && current.function.name !== tc.function.name) {
+              current.function.name += tc.function.name;
+            }
+            if (tc.function?.arguments) current.function.arguments += tc.function.arguments;
+            tcMap.set(idx, current);
+          }
+        }
+      } catch {
+        // 忽略单个畸形 SSE chunk，避免中断整段流
+      }
+    };
+
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -239,48 +285,12 @@ export async function callChatCompletion(
       buffer = lines.pop() ?? '';
 
       for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line.startsWith('data:')) continue;
-        const data = line.slice(5).trim();
-        if (data === '[DONE]') continue;
-        try {
-          const chunk = JSON.parse(data) as {
-            choices?: Array<{
-              delta?: {
-                content?: string;
-                tool_calls?: Array<{
-                  index?: number;
-                  id?: string;
-                  type?: 'function';
-                  function?: { name?: string; arguments?: string };
-                }>;
-              };
-            }>;
-          };
-          const delta = chunk.choices?.[0]?.delta;
-          if (!delta) continue;
-          if (typeof delta.content === 'string' && delta.content) {
-            content += delta.content;
-            options.onDelta?.(delta.content);
-          }
-          if (Array.isArray(delta.tool_calls)) {
-            for (const tc of delta.tool_calls) {
-              const idx = tc.index ?? 0;
-              const current = tcMap.get(idx) ?? {
-                id: tc.id ?? `call_${idx}_${Date.now()}`,
-                type: 'function' as const,
-                function: { name: '', arguments: '' },
-              };
-              if (tc.id) current.id = tc.id;
-              if (tc.function?.name) current.function.name += tc.function.name;
-              if (tc.function?.arguments) current.function.arguments += tc.function.arguments;
-              tcMap.set(idx, current);
-            }
-          }
-        } catch {
-          // 忽略单个畸形 SSE chunk，避免中断整段流
-        }
+        processSseLine(rawLine);
       }
+    }
+
+    if (buffer.trim()) {
+      processSseLine(buffer);
     }
 
     const toolCalls = Array.from(tcMap.entries())

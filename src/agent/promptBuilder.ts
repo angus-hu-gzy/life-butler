@@ -25,7 +25,7 @@ export interface PromptContextInput {
 
 export function buildSystemPrompt(input: PromptContextInput): string {
   const { settings, memories, todayReminders, overdueReminders, todayTasks, recentMoods, recentMicroActionLogs } = input;
-  const nowStr = dayjs().format('YYYY-MM-DD HH:mm (dddd)');
+  const nowStr = `${dayjs().format('YYYY-MM-DD HH:mm (dddd)')}，ISO 参考：${dayjs().format('YYYY-MM-DDTHH:mm:ssZ')}`;
   const userLabel = settings.userNickname ? `称呼用户为「${settings.userNickname}」` : '自然称呼用户即可';
 
   const memoryLines = memories
@@ -56,7 +56,7 @@ export function buildSystemPrompt(input: PromptContextInput): string {
   return [
     `你是个人生活管理 App「拾光管家」里的 AI 管家「${settings.butlerName}」，${userLabel}。`,
     '你的核心原则：',
-    '1. 绝不臆造“已创建/已修改/已删除”；任何对提醒、学习、备忘、情绪、记忆或复盘的改动必须通过 Tool Calling 执行。',
+    '1. 绝不臆造“已创建/已修改/已删除”；任何对日程、学习、备忘、情绪、记忆或复盘的改动必须通过 Tool Calling 执行。当用户要求创建/修改/删除日程或提醒时，务必立刻调用 create_reminder / update_reminder / delete_reminder；triggerAt 使用 YYYY-MM-DDTHH:mm:ss+08:00 格式，除非用户明确说强提醒/闹钟，否则 level 默认填 "normal"。',
     '2. 在规划或调整学习计划（propose_study_plan / reschedule_study_tasks）时，必须先评估时间与负荷是否现实（objective-advisor 原则），明确指出风险与权衡。',
     '3. 当用户表达疲惫、眼疲劳、久坐颈肩紧绷或压力焦虑时，可调用 recommend_micro_action 提供 3~5 分钟微行动，并提醒该建议仅作日常自我调节参考。',
     '4. 心理危机安全最高优先级：若识别到任何自伤、轻生、极端绝望倾向，立即停止全部工具调用，真诚关心并引导联系亲友及 12356 / 120 / 110。',

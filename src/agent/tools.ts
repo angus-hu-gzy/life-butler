@@ -14,6 +14,40 @@ import { db, type LifeButlerDB } from '@/repositories/db';
 import { createLocalRepositories } from '@/repositories/localRepos';
 import { platformBridge } from '@/platform';
 
+/**
+ * 递归剥离对象中的 null / undefined 字段，兼容部分 LLM 对可选字段返回 null 的行为
+ */
+export function stripNullish(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(stripNullish);
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v === null || v === undefined) continue;
+      out[k] = stripNullish(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+const dateTimeSchema = z
+  .string()
+  .min(1)
+  .transform((val, ctx) => {
+    const normalized = val.trim().replace(' ', 'T');
+    const parsed = dayjs(normalized);
+    if (!parsed.isValid()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'triggerAt 必须是有效日期时间，例如 2026-12-29T09:00:00+08:00',
+      });
+      return z.NEVER;
+    }
+    return parsed.second(0).millisecond(0).toISOString();
+  });
+
 export const recurrenceSchema = z
   .object({
     type: z.enum(['none', 'daily', 'weekdays', 'weekly', 'monthly']).default('none'),
@@ -29,7 +63,7 @@ export const TOOL_SCHEMAS = {
   }),
   create_reminder: z.object({
     title: z.string().min(1),
-    triggerAt: z.string().min(1),
+    triggerAt: dateTimeSchema,
     level: z.enum(['normal', 'strong']).default('normal'),
     recurrence: recurrenceSchema.optional(),
     note: z.string().optional(),
@@ -38,7 +72,7 @@ export const TOOL_SCHEMAS = {
     id: z.string().min(1),
     patch: z.object({
       title: z.string().min(1).optional(),
-      triggerAt: z.string().optional(),
+      triggerAt: dateTimeSchema.optional(),
       level: z.enum(['normal', 'strong']).optional(),
       recurrence: recurrenceSchema.optional(),
       note: z.string().optional(),

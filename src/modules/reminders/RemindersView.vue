@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import dayjs from 'dayjs';
 import {
   AlarmClock,
@@ -22,10 +22,11 @@ import type { Reminder, ReminderLevel } from '@/domain/types';
 import { useReminderStore } from '@/modules/reminders/reminderStore';
 import ReminderFormSheet from '@/modules/reminders/ReminderFormSheet.vue';
 
+const route = useRoute();
 const router = useRouter();
 const store = useReminderStore();
 
-const activeSegment = ref<'today' | 'upcoming' | 'done'>('today');
+const activeSegment = ref<'all_pending' | 'today' | 'done'>('all_pending');
 const formOpen = ref(false);
 const editingReminder = ref<Reminder | null>(null);
 const snoozeMenuId = ref<string | null>(null);
@@ -44,15 +45,31 @@ const snoozeOptions: Array<{ preset: SnoozePreset; label: string }> = [
   { preset: 'tomorrow_morning', label: '明天早上' },
 ];
 
+const pendingTotal = computed(
+  () =>
+    store.overdueReminders.length +
+    store.todayReminders.length +
+    store.upcomingReminders.length,
+);
+
 const listEmptyText = computed(() => {
-  if (activeSegment.value === 'today') return '今天暂无待办提醒，安心专注吧';
-  if (activeSegment.value === 'upcoming') return '暂无即将到来的提醒';
-  return '还没有已完成的提醒记录';
+  if (activeSegment.value === 'all_pending') return '暂无待办日程，安心专注吧';
+  if (activeSegment.value === 'today') return '今天暂无待办日程';
+  return '还没有已完成的日程记录';
 });
 
 onMounted(() => {
   void store.load();
 });
+
+watch(
+  () => route.path,
+  (path) => {
+    if (path === '/reminders') {
+      void store.load();
+    }
+  },
+);
 
 function openCreate(): void {
   editingReminder.value = null;
@@ -129,18 +146,18 @@ function formatTrigger(r: Reminder): string {
         <button
           type="button"
           class="min-h-[36px] rounded-lg text-xs font-medium transition"
-          :class="activeSegment === 'today' ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'"
-          @click="activeSegment = 'today'"
+          :class="activeSegment === 'all_pending' ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'"
+          @click="activeSegment = 'all_pending'"
         >
-          今日 ({{ store.todayReminders.length + store.overdueReminders.length }})
+          待办 ({{ pendingTotal }})
         </button>
         <button
           type="button"
           class="min-h-[36px] rounded-lg text-xs font-medium transition"
-          :class="activeSegment === 'upcoming' ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'"
-          @click="activeSegment = 'upcoming'"
+          :class="activeSegment === 'today' ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'"
+          @click="activeSegment = 'today'"
         >
-          即将 ({{ store.upcomingReminders.length }})
+          今日 ({{ store.todayReminders.length + store.overdueReminders.length }})
         </button>
         <button
           type="button"
@@ -161,8 +178,8 @@ function formatTrigger(r: Reminder): string {
       </button>
     </div>
 
-    <!-- 今日视图：逾期置顶 -->
-    <template v-if="activeSegment === 'today'">
+    <!-- 待办 / 今日视图：逾期置顶，默认待办同时展示即将到来 -->
+    <template v-if="activeSegment === 'all_pending' || activeSegment === 'today'">
       <section v-if="store.overdueReminders.length > 0" class="space-y-2">
         <div class="text-xs font-semibold text-warning flex items-center gap-1.5 px-1">
           <Clock class="w-3.5 h-3.5" />
@@ -296,11 +313,12 @@ function formatTrigger(r: Reminder): string {
           </div>
         </article>
       </section>
-    </template>
 
-    <!-- 即将到来 -->
-    <template v-else-if="activeSegment === 'upcoming'">
-      <section v-if="store.upcomingReminders.length > 0" class="space-y-2">
+      <section
+        v-if="activeSegment === 'all_pending' && store.upcomingReminders.length > 0"
+        class="space-y-2"
+      >
+        <div class="text-xs font-medium text-ink-muted px-1">即将到来</div>
         <article
           v-for="r in store.upcomingReminders"
           :key="r.id"
@@ -323,7 +341,7 @@ function formatTrigger(r: Reminder): string {
               </span>
             </div>
             <p v-if="r.note" class="text-xs text-ink-muted mt-0.5 line-clamp-2">{{ r.note }}</p>
-            <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-ink-muted">
+            <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] text-ink-muted">
               <span>{{ formatTrigger(r) }}</span>
               <span class="px-1.5 py-0.5 rounded-full bg-subtle">{{ formatRecurrenceLabel(r.recurrence) }}</span>
               <span v-if="r.sourceType !== 'manual'" class="px-1.5 py-0.5 rounded-full bg-accent-soft text-accent">
@@ -381,10 +399,10 @@ function formatTrigger(r: Reminder): string {
     <!-- 空状态 -->
     <div
       v-if="
+        (activeSegment === 'all_pending' && pendingTotal === 0) ||
         (activeSegment === 'today' &&
           store.overdueReminders.length === 0 &&
           store.todayReminders.length === 0) ||
-        (activeSegment === 'upcoming' && store.upcomingReminders.length === 0) ||
         (activeSegment === 'done' && store.completedReminders.length === 0)
       "
       class="bg-surface rounded-2xl border border-line p-8 text-center space-y-3"

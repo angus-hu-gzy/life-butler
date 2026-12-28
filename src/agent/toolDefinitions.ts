@@ -21,13 +21,14 @@ export const OPENAI_TOOL_DEFINITIONS: Array<Record<string, unknown>> = [
     type: 'function',
     function: {
       name: 'create_reminder',
-      description: '创建日程提醒（普通通知自动执行可撤销；强提醒精确闹钟会先弹确认卡片）',
+      description:
+        '创建日程提醒。triggerAt 必须使用 YYYY-MM-DDTHH:mm:ss+08:00 本地 ISO 格式；level 默认为 normal（自动执行可撤销），用户明确要求强提醒或闹钟时才设为 strong（先弹确认卡片）',
       parameters: {
         type: 'object',
         properties: {
           title: { type: 'string' },
-          triggerAt: { type: 'string', description: 'ISO 8601 本地时间' },
-          level: { type: 'string', enum: ['normal', 'strong'] },
+          triggerAt: { type: 'string', description: '本地 ISO 时间，如 2026-12-29T09:00:00+08:00' },
+          level: { type: 'string', enum: ['normal', 'strong'], description: '默认 normal' },
           note: { type: 'string' },
           recurrence: {
             type: 'object',
@@ -38,7 +39,7 @@ export const OPENAI_TOOL_DEFINITIONS: Array<Record<string, unknown>> = [
             },
           },
         },
-        required: ['title', 'triggerAt', 'level'],
+        required: ['title', 'triggerAt'],
       },
     },
   },

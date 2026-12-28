@@ -8,6 +8,7 @@ import {
   executeReadTool,
   executeWriteTool,
   isReadTool,
+  stripNullish,
   TOOL_SCHEMAS,
   type ToolName,
   type ToolRuntimeContext,
@@ -98,17 +99,17 @@ export async function runAgentTurn(params: {
   let finalText = '';
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+    // 携带 tools 时统一使用非流式请求，避免兼容模型/中转流式 tool_calls 丢字段或重复拼接
     const completion = await callChatCompletion({
       endpoint: settings.mainModel,
       messages,
       tools: OPENAI_TOOL_DEFINITIONS,
-      stream: round === 0 && Boolean(params.onStreamDelta),
-      onDelta: round === 0 ? params.onStreamDelta : undefined,
+      stream: false,
     });
 
     if (!completion.toolCalls || completion.toolCalls.length === 0) {
       finalText = completion.content;
-      if (round > 0 && finalText) {
+      if (finalText) {
         params.onStreamDelta?.(finalText);
       }
       break;
@@ -133,7 +134,8 @@ export async function runAgentTurn(params: {
 
       let parsedArgs: Record<string, unknown>;
       try {
-        parsedArgs = JSON.parse(tc.function.arguments || '{}') as Record<string, unknown>;
+        const rawParsed = JSON.parse(tc.function.arguments || '{}');
+        parsedArgs = (stripNullish(rawParsed) ?? {}) as Record<string, unknown>;
       } catch {
         messages.push({
           role: 'tool',
@@ -159,31 +161,41 @@ export async function runAgentTurn(params: {
       const validArgs = schemaCheck.data as Record<string, unknown>;
       const tier = classifyToolTier(toolName, validArgs);
 
-      if (isReadTool(toolName)) {
-        const readRes = await executeReadTool(toolName, validArgs, params.ctx);
-        if (readRes.reasoningTrace) reasoningTrace = readRes.reasoningTrace;
-        messages.push({
-          role: 'tool',
-          tool_call_id: tc.id,
-          content: JSON.stringify(readRes.result),
-        });
-      } else if (tier === 'tier1') {
-        const writeRes = await executeWriteTool(toolName, validArgs, 'tier1', params.ctx);
-        collectedCards.push(writeRes.card);
-        messages.push({
-          role: 'tool',
-          tool_call_id: tc.id,
-          content: JSON.stringify({ status: 'executed', result: writeRes.result }),
-        });
-      } else {
-        const pendingCard = await buildTier2Card(toolName, validArgs, params.ctx);
-        collectedCards.push(pendingCard);
+      try {
+        if (isReadTool(toolName)) {
+          const readRes = await executeReadTool(toolName, validArgs, params.ctx);
+          if (readRes.reasoningTrace) reasoningTrace = readRes.reasoningTrace;
+          messages.push({
+            role: 'tool',
+            tool_call_id: tc.id,
+            content: JSON.stringify(readRes.result),
+          });
+        } else if (tier === 'tier1') {
+          const writeRes = await executeWriteTool(toolName, validArgs, 'tier1', params.ctx);
+          collectedCards.push(writeRes.card);
+          messages.push({
+            role: 'tool',
+            tool_call_id: tc.id,
+            content: JSON.stringify({ status: 'executed', result: writeRes.result }),
+          });
+        } else {
+          const pendingCard = await buildTier2Card(toolName, validArgs, params.ctx);
+          collectedCards.push(pendingCard);
+          messages.push({
+            role: 'tool',
+            tool_call_id: tc.id,
+            content: JSON.stringify({
+              status: 'pending_user_confirmation',
+              message: '已向用户展示确认卡片，等待用户点击确认后才会写入。请先自然说明等待确认即可，不要说已完成。',
+            }),
+          });
+        }
+      } catch (err) {
         messages.push({
           role: 'tool',
           tool_call_id: tc.id,
           content: JSON.stringify({
-            status: 'pending_user_confirmation',
-            message: '已向用户展示确认卡片，等待用户点击确认后才会写入。请先自然说明等待确认即可，不要说已完成。',
+            error: err instanceof Error ? err.message : '工具执行失败，请检查参数后重试。',
           }),
         });
       }

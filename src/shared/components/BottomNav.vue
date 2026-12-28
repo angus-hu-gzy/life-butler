@@ -7,7 +7,7 @@ const route = useRoute();
 const show = computed(() => Boolean(route.meta.isTab));
 
 const tabs = [
-  { to: '/reminders', label: '日程提醒', icon: Bell },
+  { to: '/reminders', label: '日程', icon: Bell },
   { to: '/study', label: '学习', icon: BookOpen },
   { to: '/memos', label: '备忘', icon: NotebookPen },
   { to: '/butler', label: '管家', icon: Sparkles },

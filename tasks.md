@@ -34,7 +34,7 @@ flowchart LR
   - 关键产物：`capacitor.config.ts`、`android/`、`android/app/src/main/AndroidManifest.xml`（声明通知、精确闹钟、重启接收、相机、录音权限）。
   - 验证 / DoD：`npx cap sync android` 无报错；Android 权限声明完整。
 - [x] **T0.3 建立暖调极简设计令牌与 4-Tab 应用壳**
-  - 目标：落地 `spec.md` 第 7 节全部浅/深色 CSS 变量令牌、顶栏（记忆库 / 设置入口）、底部 4 Tab（`日程提醒 / 学习 / 备忘 / 管家`）及安全区适配。
+  - 目标：落地 `spec.md` 第 7 节全部浅/深色 CSS 变量令牌、顶栏（记忆库 / 设置入口）、底部 4 Tab（`日程 / 学习 / 备忘 / 管家`）及安全区适配。
   - 关键产物：`src/styles/tokens.css`、`src/App.vue`、`src/shared/components/BottomNav.vue`、`src/shared/components/TopBar.vue`。
   - 验证 / DoD：对应 `AC-01`（导航框架）、`AC-22`（深浅色切换与 44px 触控热区）。
 - [x] **T0.4 建立 `IPlatformBridge` 运行时适配骨架**
