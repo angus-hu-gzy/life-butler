@@ -177,7 +177,7 @@ export interface StudyTask extends BaseEntity {
   scheduledDate: string;      // YYYY-MM-DD
   estimatedMinutes: number;
   status: 'todo' | 'done' | 'postponed';
-  reminderId?: string | null; // 关联提醒 ID（顺延时联动更新）
+  reminderId?: string | null; // 历史兼容保留，学习与日程已解耦不再主动写入
   completedAt?: string | null;
 }
 
@@ -451,9 +451,9 @@ export interface ISpeechProvider {
 | `update_reminder` | 日程提醒 | **Tier 2** | `{ id, patch: { title?, triggerAt?, level?, recurrence?, note?, status? } }` | `{ id, status, before, after }` |
 | `delete_reminder` | 日程提醒 | **Tier 2** | `{ id, reason? }` | `{ id, deleted }` |
 | `list_study_plans` | 学习 | 只读 | `{ includeCompleted?: boolean, dateRange?: { from, to } }` | `{ goals, milestones, tasks }` |
-| `propose_study_plan` | 学习 | **Tier 2** | `{ goal: {...}, milestones: [{ title, targetDate?, tasks: [{ title, scheduledDate, estimatedMinutes, createReminderTime? }] }] }` | `{ goalId, createdCount }` |
+| `propose_study_plan` | 学习 | **Tier 2** | `{ goal: {...}, milestones: [{ title, targetDate?, tasks: [{ title, scheduledDate, estimatedMinutes }] }] }` | `{ goalId, createdCount }`（仅写入学习模块，不写入日程） |
 | `add_study_task` | 学习 | **Tier 1** | `{ goalId, milestoneId?, title, scheduledDate, estimatedMinutes, note? }` | `{ id, task }` |
-| `reschedule_study_tasks` | 学习 | **Tier 2** | `{ changes: [{ taskId, newScheduledDate, newEstimatedMinutes?, syncReminder?: boolean }], reason? }` | `{ updatedCount, syncedReminders }` |
+| `reschedule_study_tasks` | 学习 | **Tier 2** | `{ changes: [{ taskId, newScheduledDate, newEstimatedMinutes? }], reason? }` | `{ updatedCount }` |
 | `update_study_task_status` | 学习 | 单条仅改 `status` → **Tier 1**；多条或含日期/里程碑变更 → **Tier 2** | `{ taskIds: string[], status?, scheduledDate?, milestoneId? }` | `{ updatedIds }` |
 | `search_memos` | 备忘 | 只读 | `{ query?: string, tags?: string[], limit?: number }` | `{ items: MemoSummary[] }` |
 | `create_memo` | 备忘 | **Tier 1** | `{ title, content, mode?, checklist?, tags? }` | `{ id, memo }` |

@@ -5,7 +5,9 @@ import dayjs from 'dayjs';
 import {
   AlarmClock,
   Bell,
+  BookOpen,
   Check,
+  ChevronRight,
   Clock,
   Plus,
   RotateCcw,
@@ -20,11 +22,13 @@ import {
 } from '@/domain/recurrence';
 import type { Reminder, ReminderLevel } from '@/domain/types';
 import { useReminderStore } from '@/modules/reminders/reminderStore';
+import { useStudyStore } from '@/modules/study/studyStore';
 import ReminderFormSheet from '@/modules/reminders/ReminderFormSheet.vue';
 
 const route = useRoute();
 const router = useRouter();
 const store = useReminderStore();
+const studyStore = useStudyStore();
 
 const activeSegment = ref<'all_pending' | 'today' | 'done'>('all_pending');
 const formOpen = ref(false);
@@ -52,6 +56,17 @@ const pendingTotal = computed(
     store.upcomingReminders.length,
 );
 
+const studyBannerParts = computed(() => {
+  const parts: string[] = [];
+  if (studyStore.todayTasks.length > 0) {
+    parts.push(`${studyStore.todayTasks.length} 项学习任务`);
+  }
+  if (studyStore.dueReviews.length > 0) {
+    parts.push(`${studyStore.dueReviews.length} 项待复习`);
+  }
+  return parts;
+});
+
 const listEmptyText = computed(() => {
   if (activeSegment.value === 'all_pending') return '暂无待办日程，安心专注吧';
   if (activeSegment.value === 'today') return '今天暂无待办日程';
@@ -60,6 +75,7 @@ const listEmptyText = computed(() => {
 
 onMounted(() => {
   void store.load();
+  void studyStore.load();
 });
 
 watch(
@@ -67,6 +83,7 @@ watch(
   (path) => {
     if (path === '/reminders') {
       void store.load();
+      void studyStore.load();
     }
   },
 );
@@ -180,6 +197,24 @@ function formatTrigger(r: Reminder): string {
 
     <!-- 待办 / 今日视图：逾期置顶，默认待办同时展示即将到来 -->
     <template v-if="activeSegment === 'all_pending' || activeSegment === 'today'">
+      <button
+        v-if="studyBannerParts.length > 0"
+        type="button"
+        class="w-full bg-accent-soft/70 hover:bg-accent-soft border border-accent/20 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition active:scale-[0.99]"
+        @click="router.push('/study')"
+      >
+        <div class="flex items-center gap-2 min-w-0">
+          <BookOpen class="w-4 h-4 text-accent shrink-0" />
+          <span class="text-xs font-medium text-ink truncate">
+            今日学习：{{ studyBannerParts.join(' · ') }}
+          </span>
+        </div>
+        <span class="inline-flex items-center gap-0.5 text-xs font-medium text-accent shrink-0">
+          <span>去学习</span>
+          <ChevronRight class="w-3.5 h-3.5" />
+        </span>
+      </button>
+
       <section v-if="store.overdueReminders.length > 0" class="space-y-2">
         <div class="text-xs font-semibold text-warning flex items-center gap-1.5 px-1">
           <Clock class="w-3.5 h-3.5" />

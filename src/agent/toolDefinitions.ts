@@ -100,7 +100,7 @@ export const OPENAI_TOOL_DEFINITIONS: Array<Record<string, unknown>> = [
     type: 'function',
     function: {
       name: 'propose_study_plan',
-      description: '提出完整的学习目标/阶段/每日任务草案（先弹预览确认卡片再写入）',
+      description: '提出完整的学习目标/阶段/每日任务草案（仅写入学习模块，不会自动创建日程提醒；先弹预览确认卡片再写入）',
       parameters: {
         type: 'object',
         properties: {
@@ -129,7 +129,6 @@ export const OPENAI_TOOL_DEFINITIONS: Array<Record<string, unknown>> = [
                       title: { type: 'string' },
                       scheduledDate: { type: 'string' },
                       estimatedMinutes: { type: 'integer' },
-                      createReminderTime: { type: 'string', description: '可选 HH:mm' },
                     },
                     required: ['title', 'scheduledDate'],
                   },
@@ -166,7 +165,7 @@ export const OPENAI_TOOL_DEFINITIONS: Array<Record<string, unknown>> = [
     type: 'function',
     function: {
       name: 'reschedule_study_tasks',
-      description: '批量顺延或重排学习任务，可选同步更新关联提醒（高风险，先确认）',
+      description: '批量顺延或重排学习任务（高风险，先确认）',
       parameters: {
         type: 'object',
         properties: {
@@ -178,7 +177,6 @@ export const OPENAI_TOOL_DEFINITIONS: Array<Record<string, unknown>> = [
                 taskId: { type: 'string' },
                 newScheduledDate: { type: 'string' },
                 newEstimatedMinutes: { type: 'integer' },
-                syncReminder: { type: 'boolean' },
               },
               required: ['taskId', 'newScheduledDate'],
             },

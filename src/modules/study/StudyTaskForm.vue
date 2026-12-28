@@ -19,7 +19,6 @@ const emit = defineEmits<{
       title: string;
       scheduledDate: string;
       estimatedMinutes: number;
-      reminderTimeHHMM: string | null;
     },
   ];
 }>();
@@ -28,8 +27,6 @@ const title = ref('');
 const milestoneId = ref<string>('');
 const scheduledDate = ref(dayjs().format('YYYY-MM-DD'));
 const estimatedMinutes = ref(30);
-const enableReminder = ref(false);
-const reminderTime = ref('20:00');
 const errorText = ref('');
 
 watch(
@@ -40,8 +37,6 @@ watch(
     milestoneId.value = props.milestones[0]?.id ?? '';
     scheduledDate.value = dayjs().format('YYYY-MM-DD');
     estimatedMinutes.value = 30;
-    enableReminder.value = false;
-    reminderTime.value = '20:00';
     errorText.value = '';
   },
 );
@@ -57,7 +52,6 @@ function submit(): void {
     title: title.value.trim(),
     scheduledDate: scheduledDate.value,
     estimatedMinutes: Math.max(5, Number(estimatedMinutes.value) || 30),
-    reminderTimeHHMM: enableReminder.value ? reminderTime.value : null,
   });
 }
 </script>
@@ -117,19 +111,6 @@ function submit(): void {
             class="w-full h-11 px-3 rounded-xl bg-subtle/70 border border-line text-sm text-ink"
           />
         </div>
-      </div>
-
-      <div class="rounded-xl bg-subtle/60 border border-line p-3 space-y-2">
-        <label class="flex items-center justify-between text-xs text-ink cursor-pointer">
-          <span>同步生成学习提醒</span>
-          <input v-model="enableReminder" type="checkbox" class="w-4 h-4 accent-[var(--accent-primary)]" />
-        </label>
-        <input
-          v-if="enableReminder"
-          v-model="reminderTime"
-          type="time"
-          class="w-full h-10 px-3 rounded-lg bg-surface border border-line text-sm text-ink"
-        />
       </div>
 
       <p v-if="errorText" class="text-xs text-danger">{{ errorText }}</p>

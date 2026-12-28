@@ -4,14 +4,12 @@ import dayjs from 'dayjs';
 import type { FocusSession, ReviewItem, StudyGoal, StudyMilestone, StudyTask } from '@/domain/types';
 import {
   focusSessionRepo,
-  reminderRepo,
   reviewItemRepo,
   studyRepo,
 } from '@/repositories/localRepos';
 import { calculateGoalProgress, calculateWeeklyDelta } from '@/modules/study/progress';
 import { advanceReview, computeInitialReviewDate } from '@/modules/study/ebbinghaus';
 import { buildHeatmapGrid, calculateFocusStats, calculateStudyStreak } from '@/modules/study/heatmap';
-import { useReminderStore } from '@/modules/reminders/reminderStore';
 
 export const useStudyStore = defineStore('study', () => {
   const goals = ref<StudyGoal[]>([]);
@@ -119,9 +117,7 @@ export const useStudyStore = defineStore('study', () => {
 
   async function deleteGoal(id: string): Promise<void> {
     const relatedTasks = tasks.value.filter((t) => t.goalId === id);
-    const reminderStore = useReminderStore();
     for (const t of relatedTasks) {
-      if (t.reminderId) await reminderStore.remove(t.reminderId);
       await studyRepo.softDeleteTask(t.id);
     }
     const relatedMs = milestones.value.filter((m) => m.goalId === id);
@@ -168,7 +164,6 @@ export const useStudyStore = defineStore('study', () => {
     note?: string;
     scheduledDate: string;
     estimatedMinutes: number;
-    reminderTimeHHMM?: string | null;
   }): Promise<StudyTask> {
     const task = await studyRepo.createTask({
       goalId: input.goalId,
@@ -182,11 +177,7 @@ export const useStudyStore = defineStore('study', () => {
       completedAt: null,
     });
 
-    if (input.reminderTimeHHMM) {
-      await bindTaskReminder(task.id, input.reminderTimeHHMM);
-    } else {
-      await load();
-    }
+    await load();
     return task;
   }
 
@@ -202,72 +193,11 @@ export const useStudyStore = defineStore('study', () => {
     return { completedNow: isNowDone, task: updated };
   }
 
-  async function bindTaskReminder(taskId: string, timeHHMM: string): Promise<void> {
-    const task = await studyRepo.getTaskById(taskId);
-    if (!task) return;
-    const [h, m] = timeHHMM.split(':').map(Number);
-    const triggerAt = dayjs(task.scheduledDate)
-      .hour(Number.isFinite(h) ? h : 20)
-      .minute(Number.isFinite(m) ? m : 0)
-      .second(0)
-      .millisecond(0)
-      .toISOString();
-
-    const reminderStore = useReminderStore();
-    if (task.reminderId) {
-      await reminderStore.update(task.reminderId, {
-        title: `学习：${task.title}`,
-        triggerAt,
-        status: 'pending',
-        snoozedUntil: null,
-      });
-    } else {
-      const rem = await reminderStore.create({
-        title: `学习：${task.title}`,
-        triggerAt,
-        level: 'normal',
-        recurrence: { type: 'none' },
-        sourceType: 'study_task',
-        sourceId: task.id,
-      });
-      await studyRepo.updateTask(taskId, { reminderId: rem.id });
-    }
-    await load();
-  }
-
-  async function unbindTaskReminder(taskId: string): Promise<void> {
-    const task = await studyRepo.getTaskById(taskId);
-    if (!task || !task.reminderId) return;
-    const reminderStore = useReminderStore();
-    await reminderStore.remove(task.reminderId);
-    await studyRepo.updateTask(taskId, { reminderId: null });
-    await load();
-  }
-
   async function postponeTaskToTomorrow(taskId: string): Promise<void> {
     const task = await studyRepo.getTaskById(taskId);
     if (!task) return;
     const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
     await studyRepo.updateTask(taskId, { scheduledDate: tomorrow, status: 'postponed' });
-
-    if (task.reminderId) {
-      const rem = await reminderRepo.getById(task.reminderId);
-      if (rem && rem.status !== 'done') {
-        const oldTime = dayjs(rem.triggerAt);
-        const newTrigger = dayjs(tomorrow)
-          .hour(oldTime.hour())
-          .minute(oldTime.minute())
-          .second(0)
-          .millisecond(0)
-          .toISOString();
-        const reminderStore = useReminderStore();
-        await reminderStore.update(rem.id, {
-          triggerAt: newTrigger,
-          status: 'pending',
-          snoozedUntil: null,
-        });
-      }
-    }
     await load();
   }
 
@@ -281,11 +211,6 @@ export const useStudyStore = defineStore('study', () => {
   }
 
   async function deleteTask(taskId: string): Promise<void> {
-    const task = await studyRepo.getTaskById(taskId);
-    if (task?.reminderId) {
-      const reminderStore = useReminderStore();
-      await reminderStore.remove(task.reminderId);
-    }
     await studyRepo.softDeleteTask(taskId);
     await load();
   }
@@ -389,8 +314,6 @@ export const useStudyStore = defineStore('study', () => {
     deleteMilestone,
     createTask,
     toggleTaskDone,
-    bindTaskReminder,
-    unbindTaskReminder,
     postponeTaskToTomorrow,
     postponeAllIncompleteToday,
     deleteTask,

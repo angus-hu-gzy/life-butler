@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Bell, BellOff, CalendarArrowUp, Check, Plus, Trash2, X } from 'lucide-vue-next';
+import { CalendarArrowUp, Check, Plus, Trash2, X } from 'lucide-vue-next';
 import type { StudyGoal } from '@/domain/types';
 import { useStudyStore } from '@/modules/study/studyStore';
 import { calculateMilestoneProgress } from '@/modules/study/progress';
@@ -54,7 +54,6 @@ async function handleSaveTask(payload: {
   title: string;
   scheduledDate: string;
   estimatedMinutes: number;
-  reminderTimeHHMM: string | null;
 }): Promise<void> {
   await studyStore.createTask(payload);
   taskFormOpen.value = false;
@@ -178,19 +177,6 @@ async function handleSaveTask(payload: {
               {{ task.scheduledDate }} · {{ task.estimatedMinutes }} 分钟
             </div>
           </div>
-          <button
-            type="button"
-            class="w-8 h-8 rounded-full flex items-center justify-center text-ink-muted hover:text-accent"
-            :title="task.reminderId ? '解除提醒' : '设置 20:00 提醒'"
-            @click="
-              task.reminderId
-                ? studyStore.unbindTaskReminder(task.id)
-                : studyStore.bindTaskReminder(task.id, '20:00')
-            "
-          >
-            <Bell v-if="task.reminderId" class="w-3.5 h-3.5 text-accent" />
-            <BellOff v-else class="w-3.5 h-3.5" />
-          </button>
           <button
             v-if="task.status !== 'done'"
             type="button"

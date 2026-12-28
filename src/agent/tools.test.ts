@@ -89,4 +89,43 @@ describe('Agent Tool Registry (19 tools)', () => {
     });
     expect(bad.success).toBe(false);
   });
+
+  it('decouples study plans and rescheduling from reminders (zero cross-writes)', async () => {
+    const repos = createLocalRepositories(database);
+    const planRes = await executeWriteTool(
+      'propose_study_plan',
+      {
+        goal: { title: '高数期末冲刺', dailyMinutes: 60 },
+        milestones: [
+          {
+            title: '第一阶段：极限与导数',
+            tasks: [
+              { title: '刷极限习题 15 道', scheduledDate: '2026-12-29', estimatedMinutes: 40 },
+            ],
+          },
+        ],
+      },
+      'tier2',
+      { database, skipScheduleSync: true },
+    );
+
+    const tasks = await repos.studyRepo.listTasks();
+    expect(tasks.length).toBe(1);
+    expect((planRes.result as { createdCount: number }).createdCount).toBe(1);
+    expect((await repos.reminderRepo.list()).length).toBe(0);
+
+    const reschedRes = await executeWriteTool(
+      'reschedule_study_tasks',
+      {
+        changes: [{ taskId: tasks[0].id, newScheduledDate: '2026-12-30' }],
+        reason: '今天有点累，顺延一天',
+      },
+      'tier2',
+      { database, skipScheduleSync: true },
+    );
+    expect((reschedRes.result as { updatedCount: number }).updatedCount).toBe(1);
+    const updatedTask = await repos.studyRepo.getTaskById(tasks[0].id);
+    expect(updatedTask?.scheduledDate).toBe('2026-12-30');
+    expect((await repos.reminderRepo.list()).length).toBe(0);
+  });
 });

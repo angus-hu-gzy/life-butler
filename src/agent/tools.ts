@@ -104,7 +104,6 @@ export const TOOL_SCHEMAS = {
               title: z.string().min(1),
               scheduledDate: z.string().min(1),
               estimatedMinutes: z.number().int().min(5).max(300).default(30),
-              createReminderTime: z.string().optional(),
             }),
           ),
         }),
@@ -126,7 +125,6 @@ export const TOOL_SCHEMAS = {
           taskId: z.string().min(1),
           newScheduledDate: z.string().min(1),
           newEstimatedMinutes: z.number().int().min(5).max(300).optional(),
-          syncReminder: z.boolean().default(true),
         }),
       )
       .min(1),
@@ -470,7 +468,7 @@ export async function buildTier2Card(
       diff.push({
         label: task?.title ?? ch.taskId,
         before: task?.scheduledDate,
-        after: ch.newScheduledDate + (task?.reminderId && ch.syncReminder ? '（同步提醒）' : ''),
+        after: ch.newScheduledDate,
       });
     }
     return {
@@ -678,7 +676,7 @@ export async function executeWriteTool(
         targetDate: m.targetDate ?? null,
       });
       for (const t of m.tasks) {
-        const task = await repos.studyRepo.createTask({
+        await repos.studyRepo.createTask({
           goalId: goal.id,
           milestoneId: milestone.id,
           title: t.title,
@@ -689,33 +687,9 @@ export async function executeWriteTool(
           completedAt: null,
         });
         createdCount += 1;
-        if (t.createReminderTime) {
-          const [h, min] = t.createReminderTime.split(':').map(Number);
-          const triggerAt = dayjs(t.scheduledDate)
-            .hour(Number.isFinite(h) ? h : 20)
-            .minute(Number.isFinite(min) ? min : 0)
-            .second(0)
-            .millisecond(0)
-            .toISOString();
-          const remId = makeUuid();
-          const rem = await repos.reminderRepo.create({
-            id: remId,
-            title: `学习：${t.title}`,
-            triggerAt,
-            level: 'normal',
-            recurrence: { type: 'none' },
-            status: 'pending',
-            notificationId: generateNotificationId(remId),
-            sourceType: 'study_task',
-            sourceId: task.id,
-          });
-          await repos.studyRepo.updateTask(task.id, { reminderId: rem.id });
-          await syncReminderIfEnabled(rem, 'schedule', ctx);
-        }
       }
     }
     await ctx.onDataChanged?.('study');
-    await ctx.onDataChanged?.('reminders');
     return {
       result: { goalId: goal.id, createdCount },
       card: {
@@ -764,7 +738,6 @@ export async function executeWriteTool(
   if (name === 'reschedule_study_tasks') {
     const parsed = TOOL_SCHEMAS.reschedule_study_tasks.parse(args);
     let updatedCount = 0;
-    let syncedReminders = 0;
     for (const ch of parsed.changes) {
       const task = await repos.studyRepo.getTaskById(ch.taskId);
       if (!task || task.deletedAt) continue;
@@ -774,37 +747,17 @@ export async function executeWriteTool(
         status: task.status === 'done' ? 'done' : 'postponed',
       });
       updatedCount += 1;
-      if (ch.syncReminder && task.reminderId) {
-        const rem = await repos.reminderRepo.getById(task.reminderId);
-        if (rem && rem.status !== 'done') {
-          const oldDt = dayjs(rem.triggerAt);
-          const nextIso = dayjs(ch.newScheduledDate)
-            .hour(oldDt.hour())
-            .minute(oldDt.minute())
-            .second(0)
-            .millisecond(0)
-            .toISOString();
-          const updatedRem = await repos.reminderRepo.update(rem.id, {
-            triggerAt: nextIso,
-            status: 'pending',
-            snoozedUntil: null,
-          });
-          await syncReminderIfEnabled(updatedRem, 'schedule', ctx);
-          syncedReminders += 1;
-        }
-      }
     }
     await ctx.onDataChanged?.('study');
-    await ctx.onDataChanged?.('reminders');
     return {
-      result: { updatedCount, syncedReminders },
+      result: { updatedCount },
       card: {
         cardId,
         toolName: name,
         tier,
         status: 'confirmed',
         title: '已顺延 / 重排学习任务',
-        summary: `调整了 ${updatedCount} 项任务，同步更新 ${syncedReminders} 条提醒`,
+        summary: `调整了 ${updatedCount} 项任务`,
         args: parsed,
         targetRef: { module: 'study', ids: parsed.changes.map((c) => c.taskId) },
       },
